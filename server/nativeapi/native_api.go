@@ -38,21 +38,22 @@ type PluginManager interface {
 
 type Router struct {
 	http.Handler
-	ds            model.DataStore
-	share         core.Share
-	playlists     playlistsvc.Playlists
-	insights      metrics.Insights
-	libs          core.Library
-	users         core.User
-	maintenance   core.Maintenance
-	pluginManager PluginManager
-	imgUpload     artwork.Uploader
-	provider      external.Provider
-	quickConnect  quickconnect.QuickConnect
+	ds             model.DataStore
+	share          core.Share
+	listeningRooms core.ListeningRooms
+	playlists      playlistsvc.Playlists
+	insights       metrics.Insights
+	libs           core.Library
+	users          core.User
+	maintenance    core.Maintenance
+	pluginManager  PluginManager
+	imgUpload      artwork.Uploader
+	provider       external.Provider
+	quickConnect   quickconnect.QuickConnect
 }
 
-func New(ds model.DataStore, share core.Share, playlists playlistsvc.Playlists, insights metrics.Insights, libraryService core.Library, userService core.User, maintenance core.Maintenance, pluginManager PluginManager, imgUpload artwork.Uploader, provider external.Provider, quickConnect quickconnect.QuickConnect) *Router {
-	r := &Router{ds: ds, share: share, playlists: playlists, insights: insights, libs: libraryService, users: userService, maintenance: maintenance, pluginManager: pluginManager, imgUpload: imgUpload, provider: provider, quickConnect: quickConnect}
+func New(ds model.DataStore, share core.Share, listeningRooms core.ListeningRooms, playlists playlistsvc.Playlists, insights metrics.Insights, libraryService core.Library, userService core.User, maintenance core.Maintenance, pluginManager PluginManager, imgUpload artwork.Uploader, provider external.Provider, quickConnect quickconnect.QuickConnect) *Router {
+	r := &Router{ds: ds, share: share, listeningRooms: listeningRooms, playlists: playlists, insights: insights, libs: libraryService, users: userService, maintenance: maintenance, pluginManager: pluginManager, imgUpload: imgUpload, provider: provider, quickConnect: quickConnect}
 	r.Handler = r.routes()
 	return r
 }
@@ -80,6 +81,7 @@ func (api *Router) routes() http.Handler {
 		rx(r, "/scrobble", api.ds.Scrobble(), false)
 		if conf.Server().EnableSharing {
 			rx(r, "/share", api.share.Repository(), true)
+			api.addListeningRoomRoutes(r)
 		}
 
 		api.addPlaylistRoute(r)
@@ -183,9 +185,9 @@ func (api *Router) addSongPlaylistsRoute(r chi.Router) {
 func (api *Router) addQueueRoute(r chi.Router) {
 	r.Route("/queue", func(r chi.Router) {
 		r.Get("/", getQueue(api.ds))
-		r.Post("/", saveQueue(api.ds))
-		r.Put("/", updateQueue(api.ds))
-		r.Delete("/", clearQueue(api.ds))
+		r.Post("/", saveQueue(api.ds, api.listeningRooms))
+		r.Put("/", updateQueue(api.ds, api.listeningRooms))
+		r.Delete("/", clearQueue(api.ds, api.listeningRooms))
 	})
 }
 

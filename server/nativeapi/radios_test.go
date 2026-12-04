@@ -52,7 +52,7 @@ var _ = Describe("Radio Image Endpoints", func() {
 		uploader = &fakeUploader{}
 		libs := core.NewLibrary(ds, nil, nil, events.NoopBroker(), noopPluginUnloader{})
 		users := core.NewUser(ds, noopPluginUnloader{})
-		nativeRouter := New(ds, nil, playlists.NewPlaylists(ds, nil), nil, libs, users, nil, nil, uploader, nil, nil)
+		nativeRouter := New(ds, nil, core.NewListeningRoom(ds), playlists.NewPlaylists(ds, nil), nil, libs, users, nil, nil, uploader, nil, nil)
 		router = server.JWTVerifier(nativeRouter)
 	})
 

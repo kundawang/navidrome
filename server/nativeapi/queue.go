@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/navidrome/navidrome/core"
 	"github.com/navidrome/navidrome/core/playlists"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
@@ -15,6 +16,24 @@ import (
 	"github.com/navidrome/navidrome/utils/gg"
 	"github.com/navidrome/navidrome/utils/slice"
 )
+
+// publishQueue best-effort mirrors the owner's queue into their open rooms. A room
+// update never blocks or fails the owner's own queue write.
+func publishQueue(ctx context.Context, ds model.DataStore, rooms core.ListeningRooms, userID string) {
+	if rooms == nil {
+		return
+	}
+	pq, err := ds.PlayQueue().Retrieve(ctx, userID)
+	if errors.Is(err, model.ErrNotFound) {
+		pq = &model.PlayQueue{UserID: userID}
+	} else if err != nil {
+		log.Warn(ctx, "Could not load play queue for listening rooms", "user", userID, err)
+		return
+	}
+	if err := rooms.Publish(ctx, pq); err != nil {
+		log.Warn(ctx, "Could not publish play queue to listening rooms", "user", userID, err)
+	}
+}
 
 type updateQueuePayload struct {
 	Ids      *[]string `json:"ids,omitempty"`
@@ -136,7 +155,7 @@ func getQueue(ds model.DataStore) http.HandlerFunc {
 	}
 }
 
-func saveQueue(ds model.DataStore) http.HandlerFunc {
+func saveQueue(ds model.DataStore, rooms core.ListeningRooms) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		payload, ok := decodeUpdatePayload(w, r)
@@ -162,11 +181,12 @@ func saveQueue(ds model.DataStore) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		publishQueue(ctx, ds, rooms, user.ID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func updateQueue(ds model.DataStore) http.HandlerFunc {
+func updateQueue(ds model.DataStore, rooms core.ListeningRooms) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 
@@ -275,11 +295,12 @@ func updateQueue(ds model.DataStore) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		publishQueue(ctx, ds, rooms, user.ID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func clearQueue(ds model.DataStore) http.HandlerFunc {
+func clearQueue(ds model.DataStore, rooms core.ListeningRooms) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		user, _ := request.UserFrom(ctx)
@@ -288,6 +309,7 @@ func clearQueue(ds model.DataStore) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		publishQueue(ctx, ds, rooms, user.ID)
 		w.WriteHeader(http.StatusNoContent)
 	}
 }

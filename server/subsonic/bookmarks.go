@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/request"
 	"github.com/navidrome/navidrome/server/subsonic/responses"
@@ -145,6 +146,11 @@ func (api *Router) SavePlayQueue(r *http.Request) (*responses.Subsonic, error) {
 	err := repo.Store(r.Context(), pq)
 	if err != nil {
 		return nil, err
+	}
+	if api.listeningRooms != nil {
+		if err := api.listeningRooms.Publish(r.Context(), pq); err != nil {
+			log.Warn(r.Context(), "Could not publish play queue to listening rooms", "user", user.ID, err)
+		}
 	}
 	return newResponse(), nil
 }

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/navidrome/navidrome/conf"
+	"github.com/navidrome/navidrome/core"
 	"github.com/navidrome/navidrome/db"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/request"
@@ -102,13 +103,13 @@ var _ = Describe("Queue Endpoints", func() {
 	})
 
 	DescribeTable("rejects a body over the size limit with 413 without saving",
-		func(method string, handler func(model.DataStore) http.HandlerFunc) {
+		func(method string, handler func(model.DataStore, core.ListeningRooms) http.HandlerFunc) {
 			body := `{"ids":["` + strings.Repeat("x", int(maxQueueBody())) + `"]}`
 			req := httptest.NewRequestWithContext(ctx, method, "/queue", strings.NewReader(body))
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			handler(ds)(w, req)
+			handler(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusRequestEntityTooLarge))
 			expectNoQueue()
 		},
@@ -123,7 +124,7 @@ var _ = Describe("Queue Endpoints", func() {
 		req = req.WithContext(request.WithUser(req.Context(), user))
 		w := httptest.NewRecorder()
 
-		saveQueue(ds)(w, req)
+		saveQueue(ds, nil)(w, req)
 		Expect(w.Code).To(Equal(http.StatusNoContent))
 		Expect(stored().Items).To(HaveLen(1))
 	})
@@ -138,7 +139,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(ctx)
 			w := httptest.NewRecorder()
 
-			saveQueue(ds)(w, req)
+			saveQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusNoContent))
 			pq := stored()
 			Expect(pq.Current).To(Equal(1))
@@ -155,7 +156,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			saveQueue(ds)(w, req)
+			saveQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusNoContent))
 			expectNoQueue()
 		})
@@ -167,7 +168,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			saveQueue(ds)(w, req)
+			saveQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 			Expect(w.Body.String()).To(ContainSubstring("current index out of bounds"))
 		})
@@ -179,7 +180,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			saveQueue(ds)(w, req)
+			saveQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 			Expect(w.Body.String()).To(ContainSubstring("current index out of bounds"))
 		})
@@ -189,7 +190,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			saveQueue(ds)(w, req)
+			saveQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 		})
 
@@ -201,7 +202,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			saveQueue(ds)(w, req)
+			saveQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusInternalServerError))
 		})
 	})
@@ -282,7 +283,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(ctx)
 			w := httptest.NewRecorder()
 
-			updateQueue(ds)(w, req)
+			updateQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusNoContent))
 		}
 
@@ -305,7 +306,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			updateQueue(ds)(w, req)
+			updateQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusNoContent))
 			Expect(stored().Items).To(HaveLen(2))
 			Expect(faults.lastCols).To(ConsistOf("items"))
@@ -320,7 +321,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			updateQueue(ds)(w, req)
+			updateQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusNoContent))
 			Expect(stored().Items).To(HaveLen(4))
 			Expect(faults.lastCols).To(ConsistOf("items"))
@@ -338,7 +339,7 @@ var _ = Describe("Queue Endpoints", func() {
 				req := httptest.NewRequestWithContext(ctx, http.MethodPut, "/queue", bytes.NewReader(body))
 				req = req.WithContext(request.WithUser(req.Context(), user))
 				w := httptest.NewRecorder()
-				updateQueue(ds)(w, req)
+				updateQueue(ds, nil)(w, req)
 				return w.Code
 			}
 
@@ -403,7 +404,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			updateQueue(ds)(w, req)
+			updateQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusNoContent))
 			Expect(stored().Items).To(HaveLen(2))
 			Expect(stored().Current).To(Equal(1))
@@ -418,7 +419,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			updateQueue(ds)(w, req)
+			updateQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 		})
 
@@ -430,7 +431,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			updateQueue(ds)(w, req)
+			updateQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 		})
 
@@ -439,7 +440,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			updateQueue(ds)(w, req)
+			updateQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 		})
 
@@ -452,7 +453,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			updateQueue(ds)(w, req)
+			updateQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusInternalServerError))
 		})
 	})
@@ -464,7 +465,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			clearQueue(ds)(w, req)
+			clearQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusNoContent))
 			expectNoQueue()
 		})
@@ -475,7 +476,7 @@ var _ = Describe("Queue Endpoints", func() {
 			req = req.WithContext(request.WithUser(req.Context(), user))
 			w := httptest.NewRecorder()
 
-			clearQueue(ds)(w, req)
+			clearQueue(ds, nil)(w, req)
 			Expect(w.Code).To(Equal(http.StatusInternalServerError))
 		})
 	})

@@ -51,6 +51,7 @@ type Repos struct {
 	Player         func(model.PlayerRepository) model.PlayerRepository
 	Radio          func(model.RadioRepository) model.RadioRepository
 	Share          func(model.ShareRepository) model.ShareRepository
+	ListeningRoom  func(model.ListeningRoomRepository) model.ListeningRoomRepository
 	Property       func(model.PropertyRepository) model.PropertyRepository
 	User           func(model.UserRepository) model.UserRepository
 	UserProps      func(model.UserPropsRepository) model.UserPropsRepository
@@ -130,6 +131,10 @@ func (s *stubbed) Radio() model.RadioRepository {
 
 func (s *stubbed) Share() model.ShareRepository {
 	return wrapRepo(s.repos.Share, s.DataStore.Share())
+}
+
+func (s *stubbed) ListeningRoom() model.ListeningRoomRepository {
+	return wrapRepo(s.repos.ListeningRoom, s.DataStore.ListeningRoom())
 }
 
 func (s *stubbed) Property() model.PropertyRepository {

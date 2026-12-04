@@ -49,6 +49,7 @@ type Router struct {
 	broker            events.Broker
 	scrobbler         scrobbler.PlayTracker
 	share             core.Share
+	listeningRooms    core.ListeningRooms
 	playback          playback.PlaybackServer
 	metrics           metrics.Metrics
 	lyrics            lyricssvc.Lyrics
@@ -58,7 +59,8 @@ type Router struct {
 
 func New(ds model.DataStore, artwork artwork.Artwork, streamer stream.MediaStreamer, archiver core.Archiver,
 	players core.Players, provider external.Provider, scanner model.Scanner, broker events.Broker,
-	playlists playlistsvc.Playlists, scrobbler scrobbler.PlayTracker, share core.Share, playback playback.PlaybackServer,
+	playlists playlistsvc.Playlists, scrobbler scrobbler.PlayTracker, share core.Share, listeningRooms core.ListeningRooms,
+	playback playback.PlaybackServer,
 	metrics metrics.Metrics, lyrics lyricssvc.Lyrics, transcodeDecision stream.TranscodeDecider,
 	sonic *sonicsvc.Sonic,
 ) *Router {
@@ -74,6 +76,7 @@ func New(ds model.DataStore, artwork artwork.Artwork, streamer stream.MediaStrea
 		broker:            broker,
 		scrobbler:         scrobbler,
 		share:             share,
+		listeningRooms:    listeningRooms,
 		playback:          playback,
 		metrics:           metrics,
 		lyrics:            lyrics,

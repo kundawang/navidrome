@@ -453,6 +453,7 @@ func newRouter(pb playback.PlaybackServer) *subsonic.Router {
 		playlists.NewPlaylists(ds, artwork.NewUploader(ds)),
 		scrobbler.NewPlayTracker(ds, events.NoopBroker(), nil),
 		core.NewShare(ds),
+		nil, // listeningRooms
 		pb,
 		metrics.NewNoopInstance(),
 		lyrics.NewLyrics(ds, nil),

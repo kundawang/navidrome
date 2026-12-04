@@ -21,6 +21,7 @@ var Set = wire.NewSet(
 	NewArchiver,
 	NewPlayers,
 	NewShare,
+	NewListeningRoom,
 	playlists.NewPlaylists,
 	NewLibrary,
 	NewUser,

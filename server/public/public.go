@@ -17,17 +17,18 @@ import (
 
 type Router struct {
 	http.Handler
-	artwork       artwork.Artwork
-	streamer      stream.MediaStreamer
-	decider       stream.TranscodeDecider
-	archiver      core.Archiver
-	share         core.Share
-	assetsHandler http.Handler
-	ds            model.DataStore
+	artwork        artwork.Artwork
+	streamer       stream.MediaStreamer
+	decider        stream.TranscodeDecider
+	archiver       core.Archiver
+	share          core.Share
+	listeningRooms core.ListeningRooms
+	assetsHandler  http.Handler
+	ds             model.DataStore
 }
 
-func New(ds model.DataStore, artwork artwork.Artwork, streamer stream.MediaStreamer, decider stream.TranscodeDecider, share core.Share, archiver core.Archiver) *Router {
-	p := &Router{ds: ds, artwork: artwork, streamer: streamer, decider: decider, share: share, archiver: archiver}
+func New(ds model.DataStore, artwork artwork.Artwork, streamer stream.MediaStreamer, decider stream.TranscodeDecider, share core.Share, listeningRooms core.ListeningRooms, archiver core.Archiver) *Router {
+	p := &Router{ds: ds, artwork: artwork, streamer: streamer, decider: decider, share: share, listeningRooms: listeningRooms, archiver: archiver}
 	shareRoot := path.Join(conf.Server().BasePath, consts.URLPathPublic)
 	p.assetsHandler = http.StripPrefix(shareRoot, http.FileServer(http.FS(ui.BuildAssets())))
 	p.Handler = p.routes()
@@ -47,6 +48,9 @@ func (pub *Router) routes() http.Handler {
 		})
 		if conf.Server().EnableSharing {
 			r.HandleFunc("/s/{id}", pub.handleStream)
+			r.HandleFunc("/r/s/{id}", pub.handleRoomStream)
+			r.HandleFunc("/r/{id}/events", pub.handleRoomEvents)
+			r.HandleFunc("/r/{id}", pub.handleRoom)
 			if conf.Server().EnableDownloads {
 				r.HandleFunc("/d/{id}", pub.handleDownloads)
 			}

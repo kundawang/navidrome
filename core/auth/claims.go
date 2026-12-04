@@ -23,6 +23,7 @@ type Claims struct {
 	Format  string // "f" - audio format
 	BitRate int    // "b" - audio bitrate
 	ShareID string // "sid" - share ID for share stream tokens
+	RoomID  string // "rid" - listening room ID for room stream tokens
 	Epoch   int    // "ep" - the user's token_epoch at mint time
 }
 
@@ -62,6 +63,9 @@ func (c Claims) ToMap() map[string]any {
 	}
 	if c.ShareID != "" {
 		m["sid"] = c.ShareID
+	}
+	if c.RoomID != "" {
+		m["rid"] = c.RoomID
 	}
 	if c.Epoch != 0 {
 		m["ep"] = c.Epoch
@@ -103,6 +107,10 @@ func ClaimsFromToken(token jwt.Token) Claims {
 	var sid string
 	if err := token.Get("sid", &sid); err == nil {
 		c.ShareID = sid
+	}
+	var rid string
+	if err := token.Get("rid", &rid); err == nil {
+		c.RoomID = rid
 	}
 	c.Epoch = intClaim(token, "ep")
 	return c

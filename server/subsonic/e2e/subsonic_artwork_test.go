@@ -135,7 +135,7 @@ var _ = Describe("Artwork Serving", Ordered, func() {
 
 		artRouter = buildArtworkRouter(artSvc)
 		router = artRouter // so the shared doReq/doRawReq helpers hit the artwork-wired router
-		pubRouter = public.New(ds, artSvc, streamerSpy, stream.NewTranscodeDecider(ds, ffm), core.NewShare(ds), noopArchiver{})
+		pubRouter = public.New(ds, artSvc, streamerSpy, stream.NewTranscodeDecider(ds, ffm), core.NewShare(ds), core.NewListeningRoom(ds), noopArchiver{})
 	})
 
 	It("emits a bare optimistic coverArt id before the queue is drained", func() {
@@ -254,7 +254,7 @@ func buildArtworkRouter(art artwork.Artwork) *subsonic.Router {
 	return subsonic.New(
 		ds, art, streamerSpy, noopArchiver{}, core.NewPlayers(ds), noopProvider{}, s,
 		events.NoopBroker(), playlists.NewPlaylists(ds, artwork.NewUploader(ds)),
-		scrobbler.NewPlayTracker(ds, events.NoopBroker(), nil), core.NewShare(ds),
+		scrobbler.NewPlayTracker(ds, events.NoopBroker(), nil), core.NewShare(ds), nil,
 		playback.PlaybackServer(nil), metrics.NewNoopInstance(), lyrics.NewLyrics(ds, nil), decider, nil,
 	)
 }

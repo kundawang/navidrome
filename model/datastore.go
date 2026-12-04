@@ -41,6 +41,7 @@ type DataStore interface {
 	Player() PlayerRepository
 	Radio() RadioRepository
 	Share() ShareRepository
+	ListeningRoom() ListeningRoomRepository
 	Property() PropertyRepository
 	User() UserRepository
 	UserProps() UserPropsRepository

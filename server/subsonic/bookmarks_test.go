@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/navidrome/navidrome/core"
 	"github.com/navidrome/navidrome/db"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/request"
@@ -36,7 +37,7 @@ var _ = Describe("Bookmarks", func() {
 		Expect(ds.Library().Put(ctx, &model.Library{ID: 2, Name: "Private", Path: "/private"})).To(Succeed())
 		putUsers(ctx, ds, model.User{ID: "u1", UserName: "u1"})
 		persistencetest.PutMediaFiles(ctx, ds, model.MediaFile{ID: "visible"}, model.MediaFile{ID: "hidden", LibraryID: 2})
-		router = New(ds, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+		router = New(ds, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	})
 
 	Describe("CreateBookmark", func() {
@@ -65,8 +66,7 @@ var _ = Describe("Bookmarks", func() {
 			Expect(ds.PlayQueue().Store(ctx, &model.PlayQueue{UserID: "u1", Items: model.MediaFiles{{ID: "visible"}}})).To(Succeed())
 			router = New(persistencetest.Stub(ds, persistencetest.Repos{PlayQueue: func(r model.PlayQueueRepository) model.PlayQueueRepository {
 				return incompletePlayQueueRepo{r}
-			}}),
-				nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+			}}), nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 		})
 
 		It("getPlayQueue returns the loaded tracks", func() {
@@ -81,6 +81,25 @@ var _ = Describe("Bookmarks", func() {
 
 			Expect(err).ToNot(HaveOccurred())
 			Expect(resp.PlayQueueByIndex.Entry).To(HaveLen(1))
+		})
+	})
+
+	Describe("SavePlayQueue listening room mirror", func() {
+		It("publishes the subsonic queue write to the owner's room", func() {
+			rooms := core.NewListeningRoom(ds)
+			room, err := rooms.Create(ctx, "", 0)
+			Expect(err).ToNot(HaveOccurred())
+			router.listeningRooms = rooms
+
+			r := newGetRequest("id=visible", "current=visible", "position=1200").WithContext(ctx)
+			_, err = router.SavePlayQueue(r)
+			Expect(err).ToNot(HaveOccurred())
+
+			mirrored, err := rooms.Open(ctx, room.ID)
+			Expect(err).ToNot(HaveOccurred())
+			Expect(mirrored.TrackIDs()).To(Equal([]string{"visible"}))
+			Expect(mirrored.Position).To(Equal(int64(1200)))
+			Expect(mirrored.QueueVersion).To(Equal(1))
 		})
 	})
 })

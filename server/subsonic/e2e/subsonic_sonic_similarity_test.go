@@ -47,6 +47,7 @@ func buildSonicRouter(provider sonic.Provider) *subsonic.Router {
 		playlists.NewPlaylists(ds, artwork.NewUploader(ds)),
 		scrobbler.NewPlayTracker(ds, events.NoopBroker(), nil),
 		core.NewShare(ds),
+		nil, // listeningRooms
 		playback.PlaybackServer(nil),
 		metrics.NewNoopInstance(),
 		lyrics.NewLyrics(ds, nil),

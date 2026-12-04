@@ -16,29 +16,30 @@ import (
 )
 
 type SQLStore struct {
-	db           sqlb.DBTX
-	library      func() model.LibraryRepository
-	folder       func() model.FolderRepository
-	album        func() model.AlbumRepository
-	artist       func() model.ArtistRepository
-	mediaFile    func() model.MediaFileRepository
-	genre        func() model.GenreRepository
-	tag          func() model.TagRepository
-	playlist     func() model.PlaylistRepository
-	playQueue    func() model.PlayQueueRepository
-	transcoding  func() model.TranscodingRepository
-	player       func() model.PlayerRepository
-	radio        func() model.RadioRepository
-	share        func() model.ShareRepository
-	property     func() model.PropertyRepository
-	user         func() model.UserRepository
-	userProps    func() model.UserPropsRepository
-	scrobbleBuf  func() model.ScrobbleBufferRepository
-	scrobble     func() model.ScrobbleRepository
-	plugin       func() model.PluginRepository
-	artwork      func() model.ArtworkRepository
-	artworkQueue func() model.ArtworkQueueRepository
-	grant        func() model.GrantRepository
+	db            sqlb.DBTX
+	library       func() model.LibraryRepository
+	folder        func() model.FolderRepository
+	album         func() model.AlbumRepository
+	artist        func() model.ArtistRepository
+	mediaFile     func() model.MediaFileRepository
+	genre         func() model.GenreRepository
+	tag           func() model.TagRepository
+	playlist      func() model.PlaylistRepository
+	playQueue     func() model.PlayQueueRepository
+	transcoding   func() model.TranscodingRepository
+	player        func() model.PlayerRepository
+	radio         func() model.RadioRepository
+	share         func() model.ShareRepository
+	listeningRoom func() model.ListeningRoomRepository
+	property      func() model.PropertyRepository
+	user          func() model.UserRepository
+	userProps     func() model.UserPropsRepository
+	scrobbleBuf   func() model.ScrobbleBufferRepository
+	scrobble      func() model.ScrobbleRepository
+	plugin        func() model.PluginRepository
+	artwork       func() model.ArtworkRepository
+	artworkQueue  func() model.ArtworkQueueRepository
+	grant         func() model.GrantRepository
 }
 
 // newSQLStore builds repositories on first use, so a transaction store only pays for the ones its block
@@ -66,6 +67,9 @@ func newSQLStore(db sqlb.DBTX) *SQLStore {
 	s.radio = sync.OnceValue(func() model.RadioRepository { return newRadioRepository(db, s.artwork(), s.artworkQueue()) })
 	s.share = sync.OnceValue(func() model.ShareRepository {
 		return newShareRepository(db, s.user(), s.album(), s.mediaFile(), s.playlist())
+	})
+	s.listeningRoom = sync.OnceValue(func() model.ListeningRoomRepository {
+		return newListeningRoomRepository(db, s.mediaFile())
 	})
 	s.property = sync.OnceValue(func() model.PropertyRepository { return newPropertyRepository(db) })
 	s.user = sync.OnceValue(func() model.UserRepository { return newUserRepository(db, s.property()) })
@@ -133,6 +137,10 @@ func (s *SQLStore) UserProps() model.UserPropsRepository {
 
 func (s *SQLStore) Share() model.ShareRepository {
 	return s.share()
+}
+
+func (s *SQLStore) ListeningRoom() model.ListeningRoomRepository {
+	return s.listeningRoom()
 }
 
 func (s *SQLStore) User() model.UserRepository {
