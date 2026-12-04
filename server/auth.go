@@ -19,6 +19,7 @@ import (
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"
 	"github.com/navidrome/navidrome/core/auth"
+	"github.com/navidrome/navidrome/core/ldapauth"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/model/id"
@@ -30,6 +31,16 @@ var (
 	ErrNoUsers         = errors.New("no users created")
 	ErrUnauthenticated = errors.New("request not authenticated")
 )
+
+// directoryAuthenticator is overridable in tests; production builds use the real LDAP directory.
+var directoryAuthenticator func(ctx context.Context, ds model.DataStore, username, password string) (*ldapauth.LoginResult, error)
+
+func authenticateWithDirectory(ctx context.Context, ds model.DataStore, username, password string) (*ldapauth.LoginResult, error) {
+	if directoryAuthenticator != nil {
+		return directoryAuthenticator(ctx, ds, username, password)
+	}
+	return ldapauth.New(conf.Server().LDAP).Login(ctx, ds, username, password)
+}
 
 func login(ds model.DataStore) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -45,7 +56,7 @@ func login(ds model.DataStore) func(w http.ResponseWriter, r *http.Request) {
 }
 
 func doLogin(ds model.DataStore, username string, password string, w http.ResponseWriter, r *http.Request) {
-	user, err := validateLogin(r.Context(), ds.User(), username, password)
+	user, err := validateLogin(r.Context(), ds, username, password)
 	if err != nil {
 		_ = rest.RespondWithError(w, http.StatusInternalServerError, "Unknown error authentication user. Please try again")
 		return
@@ -64,6 +75,50 @@ func doLogin(ds model.DataStore, username string, password string, w http.Respon
 	payload := buildAuthPayload(user)
 	payload["token"] = tokenString
 	_ = rest.RespondWithJSON(w, http.StatusOK, payload)
+}
+
+// validateLogin prefers the directory when LDAP is enabled. A definitive directory rejection
+// (bad password, revoked group, duplicate entry) fails closed; on a directory outage only an
+// existing local admin may use its local password, as the break-glass account.
+func validateLogin(ctx context.Context, ds model.DataStore, userName, password string) (*model.User, error) {
+	if conf.Server().LDAP.Enabled {
+		result, err := authenticateWithDirectory(ctx, ds, userName, password)
+		switch {
+		case err == nil:
+			return result.User, nil
+		case errors.Is(err, ldapauth.ErrDirectoryFailure):
+			u, localErr := validateLocalLogin(ctx, ds.User(), userName, password)
+			if localErr != nil {
+				return nil, localErr
+			}
+			if u != nil && u.IsAdmin {
+				log.Warn(ctx, "LDAP unavailable, allowing local admin fallback", "user", userName, err)
+				return u, nil
+			}
+			return nil, nil
+		default:
+			return nil, nil
+		}
+	}
+	return validateLocalLogin(ctx, ds.User(), userName, password)
+}
+
+func validateLocalLogin(ctx context.Context, userRepo model.UserRepository, userName, password string) (*model.User, error) {
+	u, err := userRepo.FindByUsernameWithPassword(ctx, userName)
+	if errors.Is(err, model.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if u.Password != password {
+		return nil, nil
+	}
+	err = userRepo.UpdateLastLoginAt(ctx, u.ID)
+	if err != nil {
+		log.Error(ctx, "Could not update LastLoginAt", "user", userName)
+	}
+	return u, nil
 }
 
 func buildAuthPayload(user *model.User) map[string]any {
@@ -134,24 +189,6 @@ func createAdmin(ds model.DataStore) func(w http.ResponseWriter, r *http.Request
 		}
 		doLogin(ds, username, password, w, r)
 	}
-}
-
-func validateLogin(ctx context.Context, userRepo model.UserRepository, userName, password string) (*model.User, error) {
-	u, err := userRepo.FindByUsernameWithPassword(ctx, userName)
-	if errors.Is(err, model.ErrNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if u.Password != password {
-		return nil, nil
-	}
-	err = userRepo.UpdateLastLoginAt(ctx, u.ID)
-	if err != nil {
-		log.Error(ctx, "Could not update LastLoginAt", "user", userName)
-	}
-	return u, nil
 }
 
 func JWTVerifier(next http.Handler) http.Handler {

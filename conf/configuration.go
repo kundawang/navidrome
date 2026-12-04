@@ -113,6 +113,7 @@ type Options struct {
 	AuthWindowLength                time.Duration
 	PasswordEncryptionKey           string
 	ExtAuth                         extAuthOptions
+	LDAP                            LDAPOptions `json:",omitzero"`
 	Plugins                         pluginsOptions
 	HTTPHeaders                     httpHeaderOptions   `json:",omitzero"`
 	Prometheus                      prometheusOptions   `json:",omitzero"`
@@ -301,6 +302,30 @@ type extAuthOptions struct {
 	LogoutURL      string
 }
 
+type LDAPOptions struct {
+	Enabled       bool
+	URL           string
+	StartTLS      bool
+	SkipTLSVerify bool
+	// BindDN/BindPassword are the service account that resolves login names to entries.
+	BindDN       string
+	BindPassword string
+	BaseDN       string
+	// SearchFilter locates the user entry. %s is replaced with the submitted, normalized login name.
+	SearchFilter string
+	// UserFilter is an extra requirement every logging-in user's entry must match on its own.
+	UserFilter string
+	// AllowedGroups are group DNs the user's entry must be a member of at least one of.
+	AllowedGroups []string
+	// IdentityAttribute holds the stable, rename-proof directory ID mapped to the local account.
+	IdentityAttribute string
+	UsernameAttribute string
+	NameAttribute     string
+	EmailAttribute    string
+	MemberAttribute   string
+	Timeout           time.Duration
+}
+
 type searchOptions struct {
 	Backend    string
 	FullString bool
@@ -422,6 +447,7 @@ func Load(noConfigDump bool) {
 	durationNonNegativeOrDefault(&s.DefaultShareExpiration, consts.DefaultShareExpiration)
 	durationNonNegativeOrDefault(&s.UIPlaybackReportInterval, consts.DefaultUIPlaybackReportInterval)
 	durationNonNegativeOrDefault(&s.AuthWindowLength, consts.DefaultAuthWindowLength)
+	durationNonNegativeOrDefault(&s.LDAP.Timeout, consts.DefaultLDAPTimeout)
 	durationNonNegativeOrDefault(&s.Scanner.WatcherWait, consts.DefaultWatcherWait)
 
 	durationNonNegativeOrDefault(&s.DevActivityPanelUpdateRate, consts.DefaultActivityPanelUpdateRate)
@@ -451,6 +477,7 @@ func Load(noConfigDump bool) {
 		validateByteSize("MaxImageUploadSize", s.MaxImageUploadSize),
 		validateByteSize("MaxImageSize", s.MaxImageSize),
 		validateURL("ExtAuth.LogoutURL", s.ExtAuth.LogoutURL),
+		validateLDAP(&s.LDAP),
 	)
 	if err != nil {
 		logFatal(err)
@@ -940,6 +967,46 @@ func validateURL(optionName, optionURL string) func() error {
 	}
 }
 
+func validateLDAP(l *LDAPOptions) func() error {
+	return func() error {
+		if !l.Enabled {
+			return nil
+		}
+		missing := func(name, value string) error {
+			return fmt.Errorf("LDAP.%s must be set when LDAP.Enabled is true", name)
+		}
+		if l.URL == "" {
+			return missing("URL", l.URL)
+		}
+		u, err := url.Parse(l.URL)
+		if err != nil {
+			return fmt.Errorf("invalid LDAP.URL %q: %w", l.URL, err)
+		}
+		if u.Scheme != "ldap" && u.Scheme != "ldaps" {
+			return fmt.Errorf("invalid scheme for LDAP.URL: '%s'. Only 'ldap' and 'ldaps' are allowed", u.Scheme)
+		}
+		if u.Host == "" || u.Opaque != "" {
+			return fmt.Errorf("invalid LDAP.URL: '%s'. A full ldap(s) URL with a non-empty host is required", l.URL)
+		}
+		if l.BindDN == "" {
+			return missing("BindDN", l.BindDN)
+		}
+		if l.BindPassword == "" {
+			return missing("BindPassword", l.BindPassword)
+		}
+		if l.BaseDN == "" {
+			return missing("BaseDN", l.BaseDN)
+		}
+		if !strings.Contains(l.SearchFilter, "%s") {
+			return fmt.Errorf("LDAP.SearchFilter %q must contain one %%s placeholder for the login name", l.SearchFilter)
+		}
+		if l.IdentityAttribute == "" {
+			return missing("IdentityAttribute", l.IdentityAttribute)
+		}
+		return nil
+	}
+}
+
 func normalizeSearchBackend(value string) string {
 	v := strings.ToLower(strings.TrimSpace(value))
 	switch v {
@@ -1063,6 +1130,22 @@ func setViperDefaults() {
 	viper.SetDefault("extauth.userheader", "Remote-User")
 	viper.SetDefault("extauth.trustedsources", "")
 	viper.SetDefault("extauth.logouturl", "")
+	viper.SetDefault("ldap.enabled", false)
+	viper.SetDefault("ldap.url", "")
+	viper.SetDefault("ldap.starttls", false)
+	viper.SetDefault("ldap.skiptlsverify", false)
+	viper.SetDefault("ldap.binddn", "")
+	viper.SetDefault("ldap.bindpassword", "")
+	viper.SetDefault("ldap.basedn", "")
+	viper.SetDefault("ldap.searchfilter", "(uid=%s)")
+	viper.SetDefault("ldap.userfilter", "")
+	viper.SetDefault("ldap.allowedgroups", []string{})
+	viper.SetDefault("ldap.identityattribute", "entryUUID")
+	viper.SetDefault("ldap.usernameattribute", "uid")
+	viper.SetDefault("ldap.nameattribute", "displayName")
+	viper.SetDefault("ldap.emailattribute", "mail")
+	viper.SetDefault("ldap.memberattribute", "memberOf")
+	viper.SetDefault("ldap.timeout", consts.DefaultLDAPTimeout)
 	viper.SetDefault("prometheus.enabled", false)
 	viper.SetDefault("prometheus.metricspath", consts.PrometheusDefaultPath)
 	viper.SetDefault("prometheus.password", "")

@@ -10,6 +10,7 @@ import (
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"
 	"github.com/navidrome/navidrome/core/auth"
+	"github.com/navidrome/navidrome/core/ldapauth"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
 	"github.com/navidrome/navidrome/utils/gg"
@@ -50,10 +51,20 @@ type Service struct {
 }
 
 func New(ds model.DataStore) *Service {
+	return NewWithDirectory(ds, ldapauth.New(conf.Server().LDAP))
+}
+
+// NewWithDirectory lets callers (and tests) supply the directory authenticator; nil disables it.
+func NewWithDirectory(ds model.DataStore, dauth DirectoryAuthenticator) *Service {
 	return &Service{
 		ds: ds,
 		checkers: func(ds model.DataStore) []CredentialChecker {
-			return []CredentialChecker{dbChecker{ds: ds}}
+			checkers := make([]CredentialChecker, 0, 2)
+			if dauth != nil && conf.Server().LDAP.Enabled {
+				checkers = append(checkers, ldapChecker{ds: ds, dauth: dauth})
+			}
+			checkers = append(checkers, dbChecker{ds: ds})
+			return checkers
 		},
 		now: time.Now,
 	}

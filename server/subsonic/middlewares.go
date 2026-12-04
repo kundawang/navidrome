@@ -157,11 +157,26 @@ func authenticate(ds model.DataStore) func(next http.Handler) http.Handler {
 					return
 				}
 
-				usr, err = ds.User().FindByUsernameWithPassword(ctx, username)
-				if err == nil {
-					err = validateCredentials(usr, pass, token, salt, jwt)
-					if errors.Is(err, model.ErrInvalidAuth) && pass != "" && jwt == "" {
-						keyPlayer, err = playerFromPasswordKey(ctx, ds, usr, pass)
+				// A plain password with LDAP enabled belongs to the directory first: otherwise a
+				// stale local password would keep a de-grouped user in. Only a directory outage
+				// may fall through to the local check, which itself succeeds only for local admins.
+				if ldapEnabled() && pass != "" && token == "" && jwt == "" {
+					ldapUser, ldapErr := authenticateLDAPPassword(ctx, ds, username, decodePassword(pass))
+					switch {
+					case ldapErr == nil:
+						usr, err = ldapUser, nil
+					case errors.Is(ldapErr, model.ErrNotAvailable):
+						usr, err = localAdminBreakGlass(ctx, ds, username, decodePassword(pass))
+					default:
+						err = ldapErr
+					}
+				} else {
+					usr, err = ds.User().FindByUsernameWithPassword(ctx, username)
+					if err == nil {
+						err = validateCredentials(usr, pass, token, salt, jwt)
+						if errors.Is(err, model.ErrInvalidAuth) && pass != "" && jwt == "" {
+							keyPlayer, err = playerFromPasswordKey(ctx, ds, usr, pass)
+						}
 					}
 				}
 				invalidLogin := errors.Is(err, model.ErrNotFound) || errors.Is(err, model.ErrInvalidAuth)
