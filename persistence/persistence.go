@@ -29,6 +29,8 @@ type SQLStore struct {
 	transcoding  func() model.TranscodingRepository
 	player       func() model.PlayerRepository
 	radio        func() model.RadioRepository
+	podcastCh    func() model.PodcastChannelRepository
+	podcastEp    func() model.PodcastEpisodeRepository
 	share        func() model.ShareRepository
 	property     func() model.PropertyRepository
 	user         func() model.UserRepository
@@ -64,6 +66,8 @@ func newSQLStore(db sqlb.DBTX) *SQLStore {
 	s.transcoding = sync.OnceValue(func() model.TranscodingRepository { return newTranscodingRepository(db) })
 	s.player = sync.OnceValue(func() model.PlayerRepository { return newPlayerRepository(db) })
 	s.radio = sync.OnceValue(func() model.RadioRepository { return newRadioRepository(db, s.artwork(), s.artworkQueue()) })
+	s.podcastCh = sync.OnceValue(func() model.PodcastChannelRepository { return newPodcastChannelRepository(db) })
+	s.podcastEp = sync.OnceValue(func() model.PodcastEpisodeRepository { return newPodcastEpisodeRepository(db) })
 	s.share = sync.OnceValue(func() model.ShareRepository {
 		return newShareRepository(db, s.user(), s.album(), s.mediaFile(), s.playlist())
 	})
@@ -125,6 +129,14 @@ func (s *SQLStore) Property() model.PropertyRepository {
 
 func (s *SQLStore) Radio() model.RadioRepository {
 	return s.radio()
+}
+
+func (s *SQLStore) PodcastChannel() model.PodcastChannelRepository {
+	return s.podcastCh()
+}
+
+func (s *SQLStore) PodcastEpisode() model.PodcastEpisodeRepository {
+	return s.podcastEp()
 }
 
 func (s *SQLStore) UserProps() model.UserPropsRepository {

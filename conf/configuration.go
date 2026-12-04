@@ -122,6 +122,7 @@ type Options struct {
 	PID                             pidOptions          `json:",omitzero"`
 	Inspect                         inspectOptions      `json:",omitzero"`
 	Subsonic                        subsonicOptions     `json:",omitzero"`
+	Podcast                         podcastOptions      `json:",omitzero"`
 	Transcoding                     transcodingOptions  `json:",omitzero"`
 	LastFM                          lastfmOptions       `json:",omitzero"`
 	Deezer                          deezerOptions       `json:",omitzero"`
@@ -197,6 +198,16 @@ type subsonicOptions struct {
 	EnableAverageRating   bool
 	LegacyClients         string
 	MinimalClients        string
+}
+
+// podcastOptions configures the per-user podcast subscription service.
+type podcastOptions struct {
+	// AllowedCIDRs is a comma-separated list of IP prefixes (CIDR or bare IP) the podcast
+	// fetcher may dial even though netguard classifies them as loopback/private/link-local.
+	// It is empty by default, so feed and enclosure URLs can never reach internal addresses.
+	// Set it only when feeds or their media are hosted on a trusted internal network or in
+	// local test environments with fake feeds.
+	AllowedCIDRs string
 }
 
 type TagConf struct {
@@ -1090,6 +1101,7 @@ func setViperDefaults() {
 	viper.SetDefault("subsonic.enableaveragerating", true)
 	viper.SetDefault("subsonic.legacyclients", "DSub")
 	viper.SetDefault("subsonic.minimalclients", "SubMusic")
+	viper.SetDefault("podcast.allowedcidrs", "")
 	viper.SetDefault("transcoding.maxconcurrent", 0)
 	viper.SetDefault("transcoding.maxconcurrentperuser", 0)
 	viper.SetDefault("transcoding.enablecancellation", false)

@@ -13,6 +13,7 @@ import (
 	"github.com/navidrome/navidrome/conf"
 	"github.com/navidrome/navidrome/consts"
 	"github.com/navidrome/navidrome/core/artwork"
+	"github.com/navidrome/navidrome/core/podcast"
 	"github.com/navidrome/navidrome/db"
 	"github.com/navidrome/navidrome/log"
 	"github.com/navidrome/navidrome/model"
@@ -92,6 +93,7 @@ func runNavidrome(parentCtx context.Context) error {
 	g.Go(schedulePeriodicBackup(ctx))
 	g.Go(startInsightsCollector(ctx))
 	g.Go(scheduleDBAnalyzer(ctx))
+	g.Go(schedulePodcastRefresh(ctx))
 	g.Go(startPluginManager(ctx))
 	artworkWorker := CreateArtworkWorker()
 	g.Go(startArtworkWorker(ctx, artworkWorker))
@@ -323,6 +325,24 @@ func scheduleDBAnalyzer(ctx context.Context) func() error {
 			}
 		})
 		return err
+	}
+}
+
+// schedulePodcastRefresh registers the periodic RSS refresh for all user subscriptions. A refresh
+// failure never removes previously synced episodes (see core/podcast.Service.SyncChannel).
+func schedulePodcastRefresh(ctx context.Context) func() error {
+	return func() error {
+		svc := podcast.NewService(CreateDataStore())
+		schedulerInstance := scheduler.GetInstance()
+		_, err := schedulerInstance.Add(consts.PodcastRefreshSchedule, func() {
+			if err := svc.RefreshAll(ctx); err != nil {
+				log.Error(ctx, "Error running periodic podcast refresh", err)
+			}
+		})
+		if err != nil {
+			log.Error(ctx, "Error scheduling periodic podcast refresh", err)
+		}
+		return nil
 	}
 }
 

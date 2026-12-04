@@ -40,6 +40,8 @@ type DataStore interface {
 	Transcoding() TranscodingRepository
 	Player() PlayerRepository
 	Radio() RadioRepository
+	PodcastChannel() PodcastChannelRepository
+	PodcastEpisode() PodcastEpisodeRepository
 	Share() ShareRepository
 	Property() PropertyRepository
 	User() UserRepository

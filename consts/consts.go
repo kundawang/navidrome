@@ -47,6 +47,9 @@ const (
 	ArtworkEnqueueMissingSchedule = "@every 1h"
 	ArtworkPruneSchedule          = "@daily"
 
+	// PodcastRefreshSchedule is how often subscribed RSS feeds are re-fetched for new episodes.
+	PodcastRefreshSchedule = "@every 1h"
+
 	// DefaultEncryptionKey This is the encryption key used if none is specified in the `PasswordEncryptionKey` option
 	// Never ever change this! Or it will break all Navidrome installations that don't set the config option
 	DefaultEncryptionKey  = "just for obfuscation"

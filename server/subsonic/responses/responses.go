@@ -54,6 +54,9 @@ type Subsonic struct {
 
 	InternetRadioStations *InternetRadioStations `xml:"internetRadioStations,omitempty"   json:"internetRadioStations,omitempty"`
 
+	Podcasts       *Podcasts       `xml:"podcasts,omitempty"        json:"podcasts,omitempty"`
+	NewestPodcasts *NewestPodcasts `xml:"newestPodcasts,omitempty"  json:"newestPodcasts,omitempty"`
+
 	JukeboxStatus   *JukeboxStatus   `xml:"jukeboxStatus,omitempty"                       json:"jukeboxStatus,omitempty"`
 	JukeboxPlaylist *JukeboxPlaylist `xml:"jukeboxPlaylist,omitempty"                     json:"jukeboxPlaylist,omitempty"`
 
@@ -531,6 +534,53 @@ type Radio struct {
 
 type OpenSubsonicRadio struct {
 	CoverArt string `xml:"coverArt,attr,omitempty"  json:"coverArt"`
+}
+
+// Podcasts is the getPodcasts payload. Channels carry their episodes inline.
+type Podcasts struct {
+	Channel []PodcastChannel `xml:"channel,omitempty" json:"channel,omitempty"`
+}
+
+// NewestPodcasts is the getNewestPodcasts payload.
+type NewestPodcasts struct {
+	Episode []PodcastEpisode `xml:"episode,omitempty" json:"episode,omitempty"`
+}
+
+// PodcastChannel mirrors the Subsonic <channel> element. ID is Navidrome's opaque channel id.
+type PodcastChannel struct {
+	ID               string           `xml:"id,attr" json:"id"`
+	URL              string           `xml:"url,attr,omitempty" json:"url,omitempty"`
+	Title            string           `xml:"title,attr,omitempty" json:"title,omitempty"`
+	Description      string           `xml:"description,attr,omitempty" json:"description,omitempty"`
+	CoverArt         string           `xml:"coverArt,attr,omitempty" json:"coverArt,omitempty"`
+	OriginalImageURL string           `xml:"originalImageUrl,attr,omitempty" json:"originalImageUrl,omitempty"`
+	Status           string           `xml:"status,attr,omitempty" json:"status,omitempty"`
+	ErrorMessage     string           `xml:"errorMessage,attr,omitempty" json:"errorMessage,omitempty"`
+	LastDownload     *time.Time       `xml:"lastDownload,attr,omitempty" json:"lastDownload,omitempty"`
+	Episode          []PodcastEpisode `xml:"episode,omitempty" json:"episode,omitempty"`
+}
+
+// PodcastEpisode mirrors the Subsonic <episode> element.
+type PodcastEpisode struct {
+	ID              string     `xml:"id,attr" json:"id"`
+	ChannelID       string     `xml:"channelId,attr" json:"channelId"`
+	Title           string     `xml:"title,attr,omitempty" json:"title,omitempty"`
+	Description     string     `xml:"description,attr,omitempty" json:"description,omitempty"`
+	URL             string     `xml:"url,attr,omitempty" json:"url,omitempty"`
+	PublishDate     *time.Time `xml:"publishDate,attr,omitempty" json:"publishDate,omitempty"`
+	Duration        int64      `xml:"duration,attr,omitempty" json:"duration,omitempty"`
+	BytesTotal      int64      `xml:"bytesTotal,attr,omitempty" json:"bytesTotal,omitempty"`
+	BytesDownloaded int64      `xml:"bytesDownloaded,attr,omitempty" json:"bytesDownloaded,omitempty"`
+	Status          string     `xml:"status,attr,omitempty" json:"status,omitempty"`
+	ErrorMessage    string     `xml:"errorMessage,attr,omitempty" json:"errorMessage,omitempty"`
+	Path            string     `xml:"path,attr,omitempty" json:"path,omitempty"`
+	Parent          string     `xml:"parent,attr,omitempty" json:"parent,omitempty"`
+	IsDir           bool       `xml:"isDir,attr,omitempty" json:"isDir,omitempty"`
+	ContentType     string     `xml:"contentType,attr,omitempty" json:"contentType,omitempty"`
+	Suffix          string     `xml:"suffix,attr,omitempty" json:"suffix,omitempty"`
+	Size            int64      `xml:"size,attr,omitempty" json:"size,omitempty"`
+	Type            string     `xml:"type,attr,omitempty" json:"type,omitempty"`
+	CoverArt        string     `xml:"coverArt,attr,omitempty" json:"coverArt,omitempty"`
 }
 
 type JukeboxStatus struct {

@@ -50,6 +50,8 @@ type Repos struct {
 	Transcoding    func(model.TranscodingRepository) model.TranscodingRepository
 	Player         func(model.PlayerRepository) model.PlayerRepository
 	Radio          func(model.RadioRepository) model.RadioRepository
+	PodcastChannel func(model.PodcastChannelRepository) model.PodcastChannelRepository
+	PodcastEpisode func(model.PodcastEpisodeRepository) model.PodcastEpisodeRepository
 	Share          func(model.ShareRepository) model.ShareRepository
 	Property       func(model.PropertyRepository) model.PropertyRepository
 	User           func(model.UserRepository) model.UserRepository
@@ -126,6 +128,14 @@ func (s *stubbed) Player() model.PlayerRepository {
 
 func (s *stubbed) Radio() model.RadioRepository {
 	return wrapRepo(s.repos.Radio, s.DataStore.Radio())
+}
+
+func (s *stubbed) PodcastChannel() model.PodcastChannelRepository {
+	return wrapRepo(s.repos.PodcastChannel, s.DataStore.PodcastChannel())
+}
+
+func (s *stubbed) PodcastEpisode() model.PodcastEpisodeRepository {
+	return wrapRepo(s.repos.PodcastEpisode, s.DataStore.PodcastEpisode())
 }
 
 func (s *stubbed) Share() model.ShareRepository {
